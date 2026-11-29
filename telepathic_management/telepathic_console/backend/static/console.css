@@ -415,3 +415,6 @@ html[data-theme="light"] .companion-console #matrixCanvas { display: block; opac
 [data-theme="light"] .companion-console .chat-container .message-time,
 [data-theme="light"] .companion-console .chat-container .message.user .message-time { color: #263f52; }
 [data-theme="light"] .companion-console .chat-container .message.aiva .message-time { color: #563218; }
+
+/* Cool the light-mode avatar and soften the original hair and clothing textures. */
+[data-theme="light"] .companion-console #robotVrmCanvas { filter: saturate(.78); }

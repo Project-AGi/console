@@ -80,9 +80,14 @@ class OpenRgb:
             LOGGER.info("OpenRGB AppImage not found; RGB activity sync is disabled")
             return
         if not self._server_available():
+            cmd = [str(self.executable), "--server", "--server-host", SDK_HOST,
+                   "--server-port", str(SDK_PORT), "--loglevel", "warning"]
+            # Boot the server straight into mint so the board never shows a
+            # stale pre-Grace colour (e.g. blue) before the first SDK write.
+            if (Path.home() / ".config" / "OpenRGB" / "aiva-mint.orp").is_file():
+                cmd += ["-p", "aiva-mint"]
             self.process = subprocess.Popen(
-                [str(self.executable), "--server", "--server-host", SDK_HOST,
-                 "--server-port", str(SDK_PORT), "--loglevel", "warning"],
+                cmd,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, start_new_session=True,
             )
@@ -260,9 +265,14 @@ class OpenRgb:
             self._animation_thread.join(timeout=2)
             self._animation_thread = None
         # AIVA can stop while AIVA is active. Leave the board at its offline mint
-        # instead of freezing at an arbitrary point in the animation.
+        # instead of freezing at an arbitrary point in the animation, and
+        # re-save the mint profile so a manual OpenRGB restart keeps mint.
         if self.client is not None and self.device is not None:
             self._apply_color(self.color_for_state("resting"))
+            try:
+                self.client.save_profile("aiva-mint")
+            except Exception:
+                pass
         self._disconnect()
         # The SDK server may also serve independent capability clients. Its
         # lifetime belongs to the host, so Console does not terminate it here.

@@ -1960,20 +1960,20 @@
 /* Shared Web Teleops Console palette, with Signal Garden's mint identity. */
 :root, html[data-theme="light"] {
     color-scheme: light;
-    --page: #d3d1c5;
-    --panel: #f0ede3;
-    --panel-raised: #e4e1d6;
-    --ink: #343a2e;
-    --muted-ink: #62695a;
-    --line: #b8bbaa;
-    --accent: #b96e35;
-    --accent-deep: #65734f;
-    --accent-soft: rgba(185, 110, 53, .16);
-    --success: #53725e;
+    --page: #cfd9e0;
+    --panel: #eff4f7;
+    --panel-raised: #e3e9ed;
+    --ink: #30424e;
+    --muted-ink: #657985;
+    --line: #bdcbd4;
+    --accent: #9d622e;
+    --accent-deep: #4f748b;
+    --accent-soft: rgba(157, 98, 46, .14);
+    --success: #4f748b;
     --glass: #263a60;
-    --shell-shadow: rgba(54, 48, 42, .22);
+    --shell-shadow: rgba(48, 66, 78, .22);
     --shell-highlight: rgba(255, 255, 255, .92);
-    --grid-ink: rgba(72, 77, 62, .045);
+    --grid-ink: rgba(79, 116, 139, .06);
 }
 html[data-theme="dark"] {
     color-scheme: dark;

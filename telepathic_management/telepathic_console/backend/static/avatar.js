@@ -168,16 +168,51 @@
       const gltf = await loader.loadAsync('/static/assets/AIVA.vrm');
       const vrm = gltf.userData.vrm;
       if (!vrm) throw new Error('The avatar file did not contain a VRM model');
-      // Match the body skin to the cooler face without tinting clothes or hair.
-      const bodySkinTint = new THREE.Color().setRGB(0.78, 1.05, 1.35);
-      const adjustedMaterials = new Set();
+      // Keep original material colours so theme changes can be reversed cleanly.
+      const themedMaterials = new Map();
+      const lightTextures = new Map();
+      function softenedTexture(texture) {
+        if (!texture?.image) return texture;
+        if (lightTextures.has(texture)) return lightTextures.get(texture);
+        const image = texture.image;
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context || !canvas.width || !canvas.height) return texture;
+        try {
+          context.drawImage(image, 0, 0);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+          for (let i = 0; i < pixels.data.length; i += 4) {
+            const grey = pixels.data[i] * 0.2126 + pixels.data[i + 1] * 0.7152 + pixels.data[i + 2] * 0.0722;
+            for (let channel = 0; channel < 3; channel++) {
+              const softened = pixels.data[i + channel] * 0.4 + grey * 0.6;
+              pixels.data[i + channel] = softened * 0.9 + 255 * 0.1;
+            }
+          }
+          context.putImageData(pixels, 0, 0);
+          const result = texture.clone();
+          result.source = new THREE.Source(canvas);
+          result.needsUpdate = true;
+          lightTextures.set(texture, result);
+          return result;
+        } catch (_) {
+          return texture;
+        }
+      }
       gltf.scene.traverse((object) => {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) {
-          if (!material || adjustedMaterials.has(material) || !/Body_00_SKIN/i.test(material.name)) continue;
-          adjustedMaterials.add(material);
-          material.color?.multiply(bodySkinTint);
-          material.shadeColorFactor?.multiply(bodySkinTint);
+          if (!material || themedMaterials.has(material)) continue;
+          const bodySkin = /Body_00_SKIN/i.test(material.name);
+          if (!bodySkin && !/_(?:HAIR|CLOTH)\b/i.test(material.name)) continue;
+          themedMaterials.set(material, {
+            bodySkin,
+            map: material.map,
+            lightMap: bodySkin ? material.map : softenedTexture(material.map),
+            color: material.color?.clone(),
+            shade: material.shadeColorFactor?.clone(),
+          });
         }
       });
       VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -201,7 +236,7 @@
       };
       const resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(canvas);
-      avatar = { renderer, scene, camera, vrm, ambient, key, rim, modelHeight, restPose: rememberRestPose(vrm), baseY: vrm.scene.position.y, clock: new THREE.Clock(), resize };
+      avatar = { renderer, scene, camera, vrm, ambient, key, rim, themedMaterials, themeTint: new THREE.Color(), modelHeight, restPose: rememberRestPose(vrm), baseY: vrm.scene.position.y, clock: new THREE.Clock(), resize };
       syncAvatarTheme();
       vrm.expressionManager?.setValue('blink', 0.88 - 0.3 * awakeBlend);
       resize();
@@ -249,6 +284,27 @@
   function syncAvatarTheme() {
     if (!avatar) return;
     const light = document.documentElement.dataset.theme === 'light';
+    // Reset from the original materials on every theme change, avoiding
+    // cumulative tinting when the user switches modes repeatedly.
+    for (const [material, original] of avatar.themedMaterials) {
+      const tint = original.bodySkin
+        ? (light ? [0.93, 1.03, 1.10] : [0.78, 1.05, 1.35])
+        : (light ? [1.07, 1.11, 1.16] : [1, 1, 1]);
+      avatar.themeTint.setRGB(...tint);
+      if (original.color) material.color.copy(original.color).multiply(avatar.themeTint);
+      if (original.shade) material.shadeColorFactor.copy(original.shade).multiply(avatar.themeTint);
+      if (!original.bodySkin) {
+        material.map = light ? original.lightMap : original.map;
+        // Neutralize colored material factors as well as their textures.
+        if (light) {
+          for (const color of [material.color, material.shadeColorFactor]) {
+            if (!color) continue;
+            const grey = color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722;
+            color.lerp(avatar.themeTint.setRGB(grey, grey, grey), 0.6);
+          }
+        }
+      }
+    }
     avatar.ambient.color.setHex(light ? 0xe4f2ff : 0xd7faff);
     avatar.ambient.groundColor.setHex(light ? 0x506780 : 0x164279);
     avatar.ambient.intensity = light ? 1.22 : 1.6;

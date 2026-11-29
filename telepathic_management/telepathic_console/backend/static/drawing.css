@@ -1,8 +1,8 @@
 :root, html[data-theme="light"] {
   color-scheme: light;
-  --page: #f3f0eb; --panel: #faf8f5; --raised: #eae6e0; --board: #e2dfd9;
-  --ink: #302d2c; --muted: #716a65; --line: #ddd6cf; --accent: #96524c;
-  --accent-soft: #edddd5; --accent-ink: #fffaf5; --shadow: #32241c1a;
+  --page: #cfd9e0; --panel: #eff4f7; --raised: #e3e9ed; --board: #bdcbd4;
+  --ink: #30424e; --muted: #657985; --line: #bdcbd4; --accent: #9d622e;
+  --accent-soft: #e9ded0; --accent-ink: #fffaf5; --shadow: #30424e1a;
 }
 html[data-theme="dark"] {
   color-scheme: dark;

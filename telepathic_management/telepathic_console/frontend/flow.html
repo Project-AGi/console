@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101719">
   <title>AIVA · Signal Garden</title>
   <link rel="icon" href="/static/assets/favicon.svg">
-  <link rel="stylesheet" href="/static/flow/flow.css?v=node-ports-2">
+  <link rel="stylesheet" href="/static/flow/flow.css?v=light-theme-20261129">
+  <script src="/static/theme.js" defer></script>
   <script src="/static/identity.js?v=shared-companion-identity-20261122" defer></script>
   <script src="/static/flow/flow.js?v=shared-companion-identity-20261122" defer></script>
 </head>
@@ -14,7 +15,7 @@
   <header class="topbar">
     <a class="brand" href="/" aria-label="AIVA Console home"><span class="brand-symbol">✦</span><span>AIVA <small>CONSOLE</small></span></a>
     <nav aria-label="Console pages"><a href="/">Companion</a><a href="/canvas">Canvas</a><a href="/flow" aria-current="page">Signal Garden</a><a href="/logs">Logs</a></nav>
-    <span class="preview-badge">INTERACTIVE PREVIEW</span>
+    <button id="themeToggle" type="button" aria-label="Switch theme">◐ <span>Dark</span></button>
   </header>
   <main>
     <section class="page-heading">
