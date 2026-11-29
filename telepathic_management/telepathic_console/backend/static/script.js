@@ -67,14 +67,21 @@
         function drawNetworkMesh() {
             if (!ctx || !canvas) return;
             const { width, height } = canvas;
+            const lightTheme = document.documentElement.dataset.theme === 'light';
+            const primary = lightTheme ? '61, 102, 127' : '172, 231, 204';
+            const secondary = lightTheme ? '153, 99, 48' : '198, 129, 154';
+            const primaryNode = lightTheme ? '#3d667f' : '#ace7cc';
+            const secondaryNode = lightTheme ? '#925b29' : '#c6819a';
+            const primaryPulse = lightTheme ? '#345e78' : '#b7ffd2';
+            const secondaryPulse = lightTheme ? '#8a5228' : '#efb6ca';
             const cx = width * 0.5;
             const cy = height * 0.5;
-            ctx.fillStyle = 'rgba(8, 16, 15, 0.46)';
+            ctx.fillStyle = lightTheme ? 'rgba(157, 176, 191, 0.46)' : 'rgba(8, 16, 15, 0.46)';
             ctx.fillRect(0, 0, width, height);
             const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, Math.min(width, height) * 0.72);
-            glow.addColorStop(0, 'rgba(172, 231, 204, 0.13)');
-            glow.addColorStop(0.48, 'rgba(198, 129, 154, 0.035)');
-            glow.addColorStop(1, 'rgba(8, 36, 25, 0)');
+            glow.addColorStop(0, `rgba(${primary}, ${lightTheme ? 0.08 : 0.13})`);
+            glow.addColorStop(0.48, `rgba(${secondary}, 0.035)`);
+            glow.addColorStop(1, `rgba(${primary}, 0)`);
             ctx.fillStyle = glow;
             ctx.fillRect(0, 0, width, height);
 
@@ -115,8 +122,8 @@
                 if (distance >= maxLink) continue;
                 const strength = (1 - distance / maxLink) * (0.18 + 0.2 / (1 + Math.min(a.node.z, b.node.z)));
                 ctx.strokeStyle = edge.plum
-                    ? `rgba(198, 129, 154, ${strength * 0.72})`
-                    : `rgba(172, 231, 204, ${strength})`;
+                    ? `rgba(${secondary}, ${strength * 0.72})`
+                    : `rgba(${primary}, ${strength})`;
                 ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
                 visibleEdges.push({ edge, a, b });
             }
@@ -147,8 +154,8 @@
                 const x = visible.a.x + (visible.b.x - visible.a.x) * signal.progress;
                 const y = visible.a.y + (visible.b.y - visible.a.y) * signal.progress;
                 ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2);
-                ctx.fillStyle = signal.plum ? '#efb6ca' : '#b7ffd2';
-                ctx.shadowColor = signal.plum ? '#c6819a' : '#7ee7a6';
+                ctx.fillStyle = signal.plum ? secondaryPulse : primaryPulse;
+                ctx.shadowColor = signal.plum ? secondaryNode : (lightTheme ? '#6d92a8' : '#7ee7a6');
                 ctx.shadowBlur = 6;
                 ctx.fill();
             }
@@ -156,9 +163,9 @@
             for (const point of projected) {
                 const { node, x, y, scale } = point;
                 const radius = (node.sparkle ? 2.3 : 1.2) + scale * (node.sparkle ? 1.6 : 0.8);
-                const color = node.plum ? '#c6819a' : '#ace7cc';
+                const color = node.plum ? secondaryNode : primaryNode;
                 ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
-                ctx.fillStyle = node.plum ? '#efb6ca' : (node.sparkle ? '#e3fff0' : '#ace7cc');
+                ctx.fillStyle = node.plum ? secondaryPulse : (node.sparkle ? (lightTheme ? '#456e88' : '#e3fff0') : primaryNode);
                 ctx.shadowColor = color;
                 ctx.shadowBlur = node.sparkle ? 15 : 7;
                 ctx.fill();
@@ -169,9 +176,13 @@
         let networkTimer = null;
         function syncNetworkAnimation() {
             const shouldAnimate = Boolean(canvas && matrixPanel &&
-                document.documentElement.dataset.theme === 'dark' &&
                 !document.hidden &&
                 matrixPanel.getClientRects().length);
+            // Clear the previous palette immediately when switching themes.
+            if (shouldAnimate && ctx) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawNetworkMesh();
+            }
             if (shouldAnimate && networkTimer === null) {
                 networkTimer = setInterval(drawNetworkMesh, 90);
             } else if (!shouldAnimate && networkTimer !== null) {
@@ -263,7 +274,7 @@
         const petCounter = document.getElementById('petCounter');
         const pokeCounter = document.getElementById('pokeCounter');
         const chatContainer = document.getElementById('chatContainer');
-        const CHAT_HISTORY_KEY = 'agi.aiva.chat.v1';
+        const CHAT_HISTORY_KEY = window.AGIChatHistory.KEY;
         const CHAT_HISTORY_LIMIT = 200;
         const BAD_SAVED_CHAT_PATTERNS = [
             /you want a \*name\*\? fine[—-] i['’]ll call you/i,
@@ -1120,7 +1131,7 @@
 
         function restoreChatHistory() {
             try {
-                const history = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || '[]');
+                const history = window.AGIChatHistory.load(localStorage, CHAT_HISTORY_LIMIT);
                 if (!Array.isArray(history)) return;
                 const validHistory = [];
                 history.forEach((message) => {

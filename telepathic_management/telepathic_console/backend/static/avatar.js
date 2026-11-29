@@ -133,7 +133,8 @@
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
-      scene.add(new THREE.HemisphereLight(0xd7faff, 0x164279, 1.6));
+      const ambient = new THREE.HemisphereLight(0xd7faff, 0x164279, 1.6);
+      scene.add(ambient);
       const key = new THREE.DirectionalLight(0xedfaff, 1.8);
       key.position.set(-1, 2, 3);
       scene.add(key);
@@ -180,7 +181,8 @@
       };
       const resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(canvas);
-      avatar = { renderer, scene, camera, vrm, modelHeight, restPose: rememberRestPose(vrm), baseY: vrm.scene.position.y, clock: new THREE.Clock(), resize };
+      avatar = { renderer, scene, camera, vrm, ambient, key, rim, modelHeight, restPose: rememberRestPose(vrm), baseY: vrm.scene.position.y, clock: new THREE.Clock(), resize };
+      syncAvatarTheme();
       vrm.expressionManager?.setValue('blink', 0.88 - 0.3 * awakeBlend);
       resize();
       // Capture the loaded model itself for the header and conversation badges.
@@ -223,6 +225,19 @@
     avatar.vrm.update(delta);
     avatar.renderer.render(avatar.scene, avatar.camera);
   }
+
+  function syncAvatarTheme() {
+    if (!avatar) return;
+    const light = document.documentElement.dataset.theme === 'light';
+    avatar.ambient.color.setHex(light ? 0xdce7ef : 0xd7faff);
+    avatar.ambient.groundColor.setHex(light ? 0x394d62 : 0x164279);
+    avatar.ambient.intensity = light ? 1.0 : 1.6;
+    avatar.key.color.setHex(light ? 0xffe5c9 : 0xedfaff);
+    avatar.key.intensity = light ? 1.2 : 1.8;
+    avatar.rim.color.setHex(light ? 0x8eb7d2 : 0x53dfff);
+    avatar.rim.intensity = light ? 0.9 : 1.5;
+  }
+  new MutationObserver(syncAvatarTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   document.getElementById('avatarZoomSwitch')?.addEventListener('change', (event) => {
     frameCamera(event.target.checked ? 'portrait' : 'full');
