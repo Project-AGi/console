@@ -71,17 +71,34 @@
     // The Aiko VRM viewer drives raw bones directly. VRM 3.x otherwise
     // copies the normalized T-pose over them on every update.
     if (humanoid) humanoid.autoUpdateHumanBones = false;
-    for (const name of ['spine', 'chest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg']) {
+    const fingerNames = [];
+    for (const side of ['left', 'right']) {
+      for (const finger of ['Index', 'Middle', 'Ring', 'Little']) {
+        for (const joint of ['Proximal', 'Intermediate', 'Distal']) fingerNames.push(`${side}${finger}${joint}`);
+      }
+    }
+    for (const name of [...fingerNames, 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg']) {
       const bone = humanoid?.getRawBoneNode(name);
       if (bone) bones[name] = { bone, x: bone.rotation.x, y: bone.rotation.y, z: bone.rotation.z };
     }
     // Let the arms and legs hang loosely while AIVA rests in the chamber.
     if (bones.neck) bones.neck.x -= 0.09;
     if (bones.head) { bones.head.x -= 0.24; bones.head.z -= 0.06; }
-    if (bones.leftUpperArm) bones.leftUpperArm.z = 1.28;
-    if (bones.rightUpperArm) bones.rightUpperArm.z = -1.28;
+    if (bones.leftUpperArm) bones.leftUpperArm.z = 1.33;
+    if (bones.rightUpperArm) bones.rightUpperArm.z = -1.33;
     if (bones.leftLowerArm) { bones.leftLowerArm.x += 0.12; bones.leftLowerArm.z += 0.08; }
     if (bones.rightLowerArm) { bones.rightLowerArm.x += 0.12; bones.rightLowerArm.z -= 0.08; }
+    // Soften the wrists and curl each finger slightly while keeping the arms down.
+    for (const [side, sign] of [['left', 1], ['right', -1]]) {
+      const hand = bones[`${side}Hand`];
+      if (hand) { hand.x += 0.05; hand.y += sign * 0.07; hand.z += sign * 0.035; }
+      for (const finger of ['Index', 'Middle', 'Ring', 'Little']) {
+        for (const [joint, curl] of [['Proximal', 0.10], ['Intermediate', 0.14], ['Distal', 0.08]]) {
+          const item = bones[`${side}${finger}${joint}`];
+          if (item) item.z += sign * curl;
+        }
+      }
+    }
     if (bones.leftUpperLeg) bones.leftUpperLeg.x += 0.06;
     if (bones.rightUpperLeg) bones.rightUpperLeg.x += 0.08;
     if (bones.leftLowerLeg) bones.leftLowerLeg.x -= 0.06;
@@ -111,6 +128,9 @@
     apply('rightLowerArm');
     apply('leftHand');
     apply('rightHand');
+    for (const name of Object.keys(pose)) {
+      if (/Index|Middle|Ring|Little/.test(name)) apply(name);
+    }
     apply('leftUpperLeg');
     apply('rightUpperLeg');
     apply('leftLowerLeg');
@@ -229,13 +249,13 @@
   function syncAvatarTheme() {
     if (!avatar) return;
     const light = document.documentElement.dataset.theme === 'light';
-    avatar.ambient.color.setHex(light ? 0xdce7ef : 0xd7faff);
-    avatar.ambient.groundColor.setHex(light ? 0x394d62 : 0x164279);
-    avatar.ambient.intensity = light ? 1.0 : 1.6;
-    avatar.key.color.setHex(light ? 0xffe5c9 : 0xedfaff);
-    avatar.key.intensity = light ? 1.2 : 1.8;
-    avatar.rim.color.setHex(light ? 0x8eb7d2 : 0x53dfff);
-    avatar.rim.intensity = light ? 0.9 : 1.5;
+    avatar.ambient.color.setHex(light ? 0xe4f2ff : 0xd7faff);
+    avatar.ambient.groundColor.setHex(light ? 0x506780 : 0x164279);
+    avatar.ambient.intensity = light ? 1.22 : 1.6;
+    avatar.key.color.setHex(light ? 0xe8f3ff : 0xedfaff);
+    avatar.key.intensity = light ? 1.38 : 1.8;
+    avatar.rim.color.setHex(light ? 0xa0c6e4 : 0x53dfff);
+    avatar.rim.intensity = light ? 1.05 : 1.5;
   }
   new MutationObserver(syncAvatarTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
