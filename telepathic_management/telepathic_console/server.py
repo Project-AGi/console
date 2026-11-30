@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import hmac
 import json
 import re
@@ -39,27 +40,26 @@ def _interface_dir() -> Path:
 
 INTERFACE_DIR = _interface_dir()
 FRONTEND_DIR = INTERFACE_DIR / "frontend"
-app = FastAPI(title="AGi Web Teleops Console", docs_url=None, redoc_url=None)
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Own the OpenRGB client and activity watchdog for the app lifetime."""
+    await asyncio.to_thread(_rgb.start)
+    watchdog = asyncio.create_task(_watch_aiva_activity())
+    _app.state.rgb_watchdog = watchdog
+    try:
+        yield
+    finally:
+        watchdog.cancel()
+        await asyncio.gather(watchdog, return_exceptions=True)
+        await asyncio.to_thread(_rgb.stop)
+
+
+app = FastAPI(title="AGi Web Teleops Console", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=INTERFACE_DIR / "backend" / "static"), name="static")
 _aiva_last_seen: float | None = None
 _aiva_activity_seen: float | None = None
 _aiva_activity = "resting"
 _rgb = OpenRgb()
-
-
-@app.on_event("startup")
-async def start_openrgb() -> None:
-    await asyncio.to_thread(_rgb.start)
-    app.state.rgb_watchdog = asyncio.create_task(_watch_aiva_activity())
-
-
-@app.on_event("shutdown")
-async def stop_openrgb() -> None:
-    task = getattr(app.state, "rgb_watchdog", None)
-    if task:
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-    await asyncio.to_thread(_rgb.stop)
 
 
 async def _watch_aiva_activity() -> None:
