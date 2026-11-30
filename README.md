@@ -42,8 +42,7 @@ Console to update an installed WebUI.
 
 ## Install
 
-Clone beside Shell at `AIVA/console`, link `shell/src/telepathic_management` to
-`../../console`, and build with colcon. Start with
+Clone Console at `AGi/console`; `AIVA/setup.sh` links it into the Shell workspace and builds it with colcon. Start with
 `ros2 run telepathic_management telepathic_console`.
 
 The source history is retained through a merge of the former Telepathy repository.
