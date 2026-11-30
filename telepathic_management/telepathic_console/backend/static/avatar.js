@@ -165,7 +165,7 @@
 
       const loader = new GLTFLoader();
       loader.register((parser) => new VRMLoaderPlugin(parser));
-      const gltf = await loader.loadAsync('/static/assets/AIVA.vrm');
+      const gltf = await loader.loadAsync('/static/assets/Grace.vrm');
       const vrm = gltf.userData.vrm;
       if (!vrm) throw new Error('The avatar file did not contain a VRM model');
       // Keep original material colours so theme changes can be reversed cleanly.
@@ -345,7 +345,7 @@
       avatar.resize();
       if (!document.hidden && !frame) frame = requestAnimationFrame(render);
     } catch (error) {
-      console.error('Could not load AIVA.vrm:', error);
+      console.error('Could not load Grace.vrm:', error);
       container.classList.remove('aiva-online', 'aiva-only');
       const presence = document.getElementById('aivaPresence');
       if (presence) presence.textContent = `${window.AGIIdentity?.name || 'AIVA'} avatar unavailable`;
