@@ -22,6 +22,7 @@
   let idleTime = 0;
   let awakeBlend = 0;
   let cameraMode = 'portrait';
+  let avatarVisible = true;
 
   function frameCamera(mode = cameraMode) {
     cameraMode = mode;
@@ -263,7 +264,7 @@
   }
 
   function render(now) {
-    if (!avatar || document.hidden) {
+    if (!avatar || document.hidden || !avatarVisible) {
       frame = 0;
       return;
     }
@@ -322,11 +323,25 @@
     if (document.hidden && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
-    } else if (avatar && !frame) {
+    } else if (avatar && avatarVisible && !frame) {
       nextFrameAt = 0;
       frame = requestAnimationFrame(render);
     }
   });
+
+  // Rendering into a display:none or scrolled-out stage still costs a full
+  // 30fps Three.js pass and keeps the compositor repainting the page;
+  // pause the loop while the canvas is off-screen, resume on re-entry.
+  new IntersectionObserver(([entry]) => {
+    avatarVisible = entry.isIntersecting;
+    if (!avatarVisible && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    } else if (avatarVisible && avatar && !document.hidden && !frame) {
+      nextFrameAt = 0;
+      frame = requestAnimationFrame(render);
+    }
+  }).observe(canvas);
   document.querySelector('.avatar-zoom-control')?.addEventListener('click', () => {
     requestAnimationFrame(() => document.getElementById('userInput')?.focus({ preventScroll: true }));
   });
@@ -343,7 +358,7 @@
     try {
       await loadAvatar();
       avatar.resize();
-      if (!document.hidden && !frame) frame = requestAnimationFrame(render);
+      if (!document.hidden && avatarVisible && !frame) frame = requestAnimationFrame(render);
     } catch (error) {
       console.error('Could not load Grace.vrm:', error);
       container.classList.remove('aiva-online', 'aiva-only');

@@ -153,29 +153,36 @@
                 }
                 const x = visible.a.x + (visible.b.x - visible.a.x) * signal.progress;
                 const y = visible.a.y + (visible.b.y - visible.a.y) * signal.progress;
-                ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+                // Halo instead of shadowBlur: canvas shadows force a software
+                // blur raster per shape and dominated this panel's frame cost.
+                ctx.globalAlpha = 0.35;
+                ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2);
                 ctx.fillStyle = signal.plum ? secondaryPulse : primaryPulse;
-                ctx.shadowColor = signal.plum ? secondaryNode : (lightTheme ? '#6d92a8' : '#7ee7a6');
-                ctx.shadowBlur = 6;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2);
                 ctx.fill();
             }
 
             for (const point of projected) {
                 const { node, x, y, scale } = point;
                 const radius = (node.sparkle ? 2.3 : 1.2) + scale * (node.sparkle ? 1.6 : 0.8);
-                const color = node.plum ? secondaryNode : primaryNode;
-                ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
                 ctx.fillStyle = node.plum ? secondaryPulse : (node.sparkle ? (lightTheme ? '#456e88' : '#e3fff0') : primaryNode);
-                ctx.shadowColor = color;
-                ctx.shadowBlur = node.sparkle ? 15 : 7;
+                if (node.sparkle) {
+                    ctx.globalAlpha = 0.3;
+                    ctx.beginPath(); ctx.arc(x, y, radius * 2.1, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+                ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
                 ctx.fill();
             }
-            ctx.shadowBlur = 0;
         }
 
         let networkTimer = null;
+        let panelVisible = true;
         function syncNetworkAnimation() {
-            const shouldAnimate = Boolean(canvas && matrixPanel &&
+            const shouldAnimate = Boolean(canvas && matrixPanel && panelVisible &&
                 !document.hidden &&
                 matrixPanel.getClientRects().length);
             // Clear the previous palette immediately when switching themes.
@@ -195,6 +202,14 @@
             attributeFilter: ['data-theme'],
         });
         document.addEventListener('visibilitychange', syncNetworkAnimation);
+        // getClientRects() is non-empty even when the panel is scrolled out
+        // of view; only animate while it actually intersects the viewport.
+        if (matrixPanel && 'IntersectionObserver' in window) {
+            new IntersectionObserver(([entry]) => {
+                panelVisible = entry.isIntersecting;
+                syncNetworkAnimation();
+            }).observe(matrixPanel);
+        }
         if (matrixPanel && 'ResizeObserver' in window) {
             new ResizeObserver(resizeCanvas).observe(matrixPanel);
         } else {
