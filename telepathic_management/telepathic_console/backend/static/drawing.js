@@ -284,8 +284,14 @@
       checkpoint();if(a.kind==='delete') { objects=objects.filter(o=>o.id!==id);selected=null; } else move(target,a.dx||0,a.dy||0);
     } else {
       if(a.kind==='letter') letterLayout(a);
-      if(objects.length>=100) throw new Error('Canvas has 100 objects. Delete some before adding more.');
-      if(a.id && objects.some(o=>o.id===a.id)) throw new Error(`Object ID already exists: ${a.id}`);
+      if(objects.length>=100) { if(tolerant)return false; throw new Error('Canvas has 100 objects. Delete some before adding more.'); }
+      // A model pass can re-use an id that is already on the canvas (its own
+      // auto-numbered pass ids restart at obj-1). During replay keep the art
+      // and give the newcomer a fresh id instead of voiding the whole pass.
+      if(a.id && objects.some(o=>o.id===a.id)) {
+        if(!tolerant) throw new Error(`Object ID already exists: ${a.id}`);
+        a={...a,id:uid()};
+      }
       checkpoint();
       const object={...a,id:a.id||uid()};
       // A full canvas rectangle is a backdrop even if a later model pass emits
