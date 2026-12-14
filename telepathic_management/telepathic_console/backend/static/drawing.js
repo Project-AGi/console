@@ -21,6 +21,7 @@
   const imageCache = new Map();
   let busy = false, connected = true, token = 0, requestId = null, deadline = null;
   let lastStudyId = null;
+  let referenceData = '';
   let apiSocket = null, replay = Promise.resolve();
   const clone = value => JSON.parse(JSON.stringify(value));
   const status = text => { $('drawStatus').textContent = String(text).replaceAll('AIVA',assistantName).replaceAll('AIVA',assistantName); };
@@ -532,13 +533,55 @@
     } catch(_) { return null; }
   }
   $('drawOpacity').addEventListener('input',()=>{if($('opacityValue'))$('opacityValue').textContent=`${$('drawOpacity').value}%`;});
+  const MAX_REFERENCE_BYTES = 8 * 1024 * 1024;
+  function showReference(src) {
+    referenceData = src || '';
+    const reference = ($('creationMode').value||'draw')==='reference';
+    $('referencePanel').hidden = !(reference || referenceData);
+    if(referenceData) $('referenceImage').src = referenceData;
+    else $('referenceImage').removeAttribute('src');
+    $('referenceClear').hidden = !referenceData;
+  }
+  // Shrink an uploaded study image so the request stays small and vision gets
+  // a clean target instead of a multi-megabyte phone photo.
+  async function prepareReference(file) {
+    if(!file) throw new Error('Choose a PNG or JPEG image.');
+    if(!/^image\/(png|jpeg)$/.test(file.type||'')) throw new Error('Choose a PNG or JPEG image.');
+    if(file.size > MAX_REFERENCE_BYTES) throw new Error('Choose a reference image smaller than 8 MB.');
+    const dataUrl = await new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('That image could not be read.'));
+      reader.onload = () => resolve(String(reader.result||''));
+      reader.readAsDataURL(file);
+    });
+    const image = new Image();
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('That image could not be read.'));image.src=dataUrl;});
+    const width = image.width||1280, height = image.height||1280;
+    const scale = Math.min(1, 1280/Math.max(width,height));
+    const sheet = document.createElement('canvas');
+    sheet.width = Math.max(1, Math.round(width*scale));
+    sheet.height = Math.max(1, Math.round(height*scale));
+    sheet.getContext('2d').drawImage(image,0,0,sheet.width,sheet.height);
+    return sheet.toDataURL('image/jpeg',0.9);
+  }
+  $('creationMode').addEventListener('change',()=>showReference(referenceData));
+  $('referenceUpload').addEventListener('change',async e=>{
+    const file = e.target.files&&e.target.files[0];
+    if(!file) return;
+    try { status('Preparing your reference image…'); showReference(await prepareReference(file)); status(`Reference ready. Ask ${assistantName} to draw it.`); }
+    catch(error){ showReference(referenceData); status(error.message); }
+    finally { e.target.value=''; }
+  });
+  $('referenceClear').addEventListener('click',()=>{ showReference(''); status('Reference image removed. The assistant can paint one instead.'); });
   function stop(message='Stopped. Completed actions are kept; Undo can remove them.') { token++;requestId=null;clearTimeout(deadline);const socket=apiSocket;apiSocket=null;if(socket&&socket.readyState<2)socket.close();connected=true;setBusy(false);render();status(message); }
   $('drawStop').addEventListener('click',()=>stop());
   try { objects=documentObjects(JSON.parse(localStorage.getItem(KEY)||'[]')); }catch(_){objects=[];status('Saved artwork could not be restored. Open an exported artwork file to recover it.');}render();syncControls();setBusy(false);
   $('drawingPrompt').addEventListener('submit',async e=> {
     e.preventDefault();if(busy||!connected)return;const text=$('drawPrompt').value.trim();if(!text)return;finishGesture();
     requestId=uid();token++;setBusy(true);status(`${assistantName} is planning the drawing…`);
-    $('referencePanel').hidden=true;$('referenceImage').removeAttribute('src');
+    const mode=$('creationMode').value||'draw';
+    if(mode==='reference'&&referenceData) $('referenceImage').src=referenceData;
+    else { $('referencePanel').hidden=true;$('referenceImage').removeAttribute('src'); }
     $('studyReview').hidden=true;lastStudyId=null;$('reviewStatus').textContent='';$('studyNotes').value='';
     $('drawResponse').textContent=`${assistantName} is thinking about what to draw…`;
     // Allow the local model time to produce a detailed plan, then replay it.
@@ -554,7 +597,8 @@
         const apiKey=$('canvasApiKey').value.trim();
         if(config.apiKeyRequired&&!apiKey){status('Enter the configured Canvas API key under API connection.');stop('Canvas API key required.');return;}
         if(config.apiKeyRequired){try{sessionStorage.setItem('agi-canvas-api-key',apiKey);}catch(_){}socket.send(JSON.stringify({type:'auth',token:apiKey}));}
-        const payload={text,identifier,canvas:{objects:layers,selected,mode:$('creationMode').value||'draw'},snapshot:image};
+        const payload={text,identifier,canvas:{objects:layers,selected,mode},snapshot:image};
+        if(mode==='reference'&&referenceData)payload.canvas.reference=referenceData;
         socket.send(JSON.stringify({type:'request',payload}));
       };
       socket.onmessage=message=>{let event;try{event=JSON.parse(message.data);}catch(_){return;}handleEvent(event);};

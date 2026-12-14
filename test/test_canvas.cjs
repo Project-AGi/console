@@ -36,6 +36,9 @@ function studio({motion=false} = {}) {
     constructor(){images.push(this);}
     set src(src){this._src=src;} get src(){return this._src;}
   }
+  class FileReader {
+    readAsDataURL(){this.result=PNG;setImmediate(()=>this.onload?.());}
+  }
   class Socket {
     static OPEN=1;
     constructor(url){this.url=url;this.readyState=0;this.sent=[];sockets.push(this);setImmediate(()=>{this.readyState=1;this.onopen?.();});}
@@ -44,7 +47,7 @@ function studio({motion=false} = {}) {
     deliver(event){this.onmessage?.({data:JSON.stringify(event)});}
   }
   let nextId=0;
-  const sandbox={document,Image,location:{protocol:'http:',host:'127.0.0.1'},
+  const sandbox={document,Image,FileReader,location:{protocol:'http:',host:'127.0.0.1'},
     window:{CANVAS_STUDIO_CONFIG:{features:{reference:true,image:true,feedback:true}},matchMedia:()=>({matches:!motion}),addEventListener(){}},
     WebSocket:Socket,sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
@@ -117,6 +120,35 @@ test('reference image stays separate from artwork and reviewed studies send feed
   assert.equal(app.element('reviewStatus').textContent,'Saved');
 });
 
+
+test('reference mode accepts an uploaded image and sends it with the request',async()=>{
+  const app=studio();
+  app.element('creationMode').value='reference';
+  await app.element('creationMode').emit('change');
+  assert.equal(app.element('referencePanel').hidden,false);
+  app.element('referenceUpload').files=[{size:2048,type:'image/png'}];
+  const upload=app.element('referenceUpload').emit('change');
+  await tick();
+  await app.loadImages();
+  await upload;
+  assert.equal(app.element('referenceImage').src,PNG);
+  assert.equal(app.element('referenceClear').hidden,false);
+  const request=await app.ask();
+  assert.equal(request.canvas.mode,'reference');
+  assert.equal(request.canvas.reference,PNG);
+});
+
+test('reference mode refuses a file that is not a PNG or JPEG',async()=>{
+  const app=studio();
+  app.element('creationMode').value='reference';
+  await app.element('creationMode').emit('change');
+  app.element('referenceUpload').files=[{size:2048,type:'image/svg+xml'}];
+  await app.element('referenceUpload').emit('change');
+  assert.match(app.element('drawStatus').textContent,/PNG or JPEG/);
+  assert.equal(app.element('referenceClear').hidden,true);
+  const request=await app.ask();
+  assert.equal('reference' in request.canvas,false);
+});
 
 test('filled shapes reveal colour during replay and finish before the review snapshot',async()=>{
   for(const stroke of [true,false]) {

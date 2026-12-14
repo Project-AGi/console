@@ -10,7 +10,7 @@
   <script src="/static/theme.js" defer></script>
   <script src="/static/identity.js?v=shared-companion-identity-20261122" defer></script>
   <script src="/api/canvas/config.js" defer></script>
-  <script src="/static/drawing.js?v=geometry-fill-20261122" defer></script>
+  <script src="/static/drawing.js?v=canvas-id-reference-20261214" defer></script>
 </head>
 <body>
   <header class="studio-header">
@@ -55,7 +55,7 @@
       </div>
       <aside class="inspector" aria-label="Artist tools and layers">
           <section id="studyReview" class="inspector-section" hidden aria-label="Review drawing"><label>Feedback for future practice <input id="studyNotes" maxlength="1000" placeholder="What worked, or what should improve?"></label><button id="keepStudy" type="button">Keep as example</button><button id="improveStudy" type="button">Needs improvement</button><p id="reviewStatus" role="status"></p></section>
-        <section id="referencePanel" class="inspector-section" hidden aria-label="Drawing reference"><h2>Reference image</h2><img id="referenceImage" alt="A separate reference image"><p>A study target for the assistant to interpret and redraw.</p></section>
+        <section id="referencePanel" class="inspector-section" hidden aria-label="Drawing reference"><h2>Reference image</h2><label class="button file-button">Use my image<input id="referenceUpload" type="file" accept="image/png,image/jpeg"></label><button id="referenceClear" type="button" hidden>Remove image</button><img id="referenceImage" alt="A separate reference image"><p>A study target for the assistant to interpret and redraw. Upload your own PNG or JPEG, or let <span data-assistant>your assistant</span> paint one.</p></section>
         <div class="inspector-heading"><span class="eyebrow">YOUR TOOLKIT</span><svg class="toolkit-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M6 6l12 12M6 18 18 6"/></svg></div>
         <section class="inspector-section tools" aria-labelledby="toolsHeading">
           <h2 id="toolsHeading">Make your mark</h2>
