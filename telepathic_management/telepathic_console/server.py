@@ -10,6 +10,8 @@ import os
 import socket
 import time
 import uuid
+import urllib.request
+import urllib.error
 from pathlib import Path
 
 import uvicorn
@@ -80,6 +82,40 @@ async def _watch_aiva_activity() -> None:
 def _companion_name() -> str:
     """Read the configured companion name for server-generated messages."""
     return load_identity()["name"]
+
+
+@app.post("/api/speech")
+async def synthesize_speech(request: Request) -> Response:
+    """Synthesize a completed reply using the local speech.cpp server."""
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=400, detail="Expected JSON") from None
+    text = payload.get("text") if isinstance(payload, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        raise HTTPException(status_code=422, detail="Speech text must be 1–2000 characters")
+    text = re.sub(r"^[^\w\u3040-\u30ff\u4e00-\u9fff]*[:;]\s*", "", text.strip())
+    text = re.sub(r"\[[^\]]{1,80}\]|</?(?:slow|fast|soft|whisper|emphasis)>", "", text, flags=re.I).strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="No spoken text")
+    port = os.getenv("AIVA_TTS_PORT", "18089")
+    if not port.isdigit() or not 1 <= int(port) <= 65535:
+        raise HTTPException(status_code=503, detail="Invalid speech service port")
+    body = json.dumps({"model": "Irodori-TTS-v5-Small", "input": text,
+                       "voice": os.getenv("AIVA_TTS_VOICE", "none"),
+                       "response_format": "wav"}).encode()
+    def synthesize() -> bytes:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/audio/speech", data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as response:
+            return response.read(25_000_001)
+    try:
+        audio = await asyncio.to_thread(synthesize)
+    except (OSError, TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail="Speech service unavailable") from exc
+    if len(audio) > 25_000_000:
+        raise HTTPException(status_code=502, detail="Speech response too large")
+    return Response(audio, media_type="audio/wav")
 
 
 @app.get("/api/settings")

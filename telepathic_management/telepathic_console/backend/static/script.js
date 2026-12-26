@@ -778,6 +778,7 @@
                         } else if (data.type === 'delta') {
                             appendToStream(data.content);
                         } else if (data.type === 'done') {
+                            speakReply(streamBuffer);
                             finishStreaming(data.metrics || null);
                             latestResponseId = data.radio_id || generateResponseId();
                             positiveRewardCount = 0;
@@ -1023,9 +1024,60 @@
             updateInferenceWave(true, sampleWindow ? recentTokens / sampleWindow : 0);
         }
 
+        let voiceEnabled = true;
+        let voiceAudio = null;
+        let voiceUrl = null;
+        let voiceGeneration = 0;
+        const voiceToggle = document.getElementById('voiceToggle');
+        function stopVoice() {
+            voiceGeneration++;
+            if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; }
+            if (voiceUrl) { URL.revokeObjectURL(voiceUrl); voiceUrl = null; }
+        }
+        voiceToggle?.addEventListener('click', () => {
+            voiceEnabled = !voiceEnabled;
+            voiceToggle.textContent = voiceEnabled ? '🔊' : '🔇';
+            voiceToggle.setAttribute('aria-pressed', String(voiceEnabled));
+            voiceToggle.setAttribute('aria-label', voiceEnabled ? 'Mute voice' : 'Enable voice');
+            voiceToggle.title = voiceEnabled ? 'Mute voice' : 'Enable voice';
+            if (!voiceEnabled) stopVoice();
+        });
+        async function speakReply(text) {
+            if (!voiceEnabled || !text.trim()) return;
+            stopVoice();
+            const generation = voiceGeneration;
+            const characters = Array.from(text);
+            try {
+                for (let i = 0; i < characters.length; i += 400) {
+                    if (generation !== voiceGeneration || !voiceEnabled) return;
+                    const response = await fetch('/api/speech', {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({text: characters.slice(i, i + 400).join('')})
+                    });
+                    if (!response.ok) throw new Error(`Voice service: ${response.status}`);
+                    const blob = await response.blob();
+                    if (generation !== voiceGeneration || !voiceEnabled) return;
+                    voiceUrl = URL.createObjectURL(blob);
+                    voiceAudio = new Audio(voiceUrl);
+                    await new Promise((resolve, reject) => {
+                        voiceAudio.onended = resolve;
+                        voiceAudio.onpause = resolve;
+                        voiceAudio.onerror = reject;
+                        voiceAudio.play().catch(reject);
+                    });
+                    if (generation === voiceGeneration) {
+                        URL.revokeObjectURL(voiceUrl);
+                        voiceUrl = null;
+                        voiceAudio = null;
+                    }
+                }
+            } catch (error) { console.warn('AIVA voice unavailable:', error); }
+        }
+
         function startStreaming(firstChunk) {
             if (isStreaming) return;
 
+            stopVoice();
             isStreaming = true;
             isSpeaking = true;
             inferenceHasResponse = false;
