@@ -1046,13 +1046,13 @@
             if (!voiceEnabled || !text.trim()) return;
             stopVoice();
             const generation = voiceGeneration;
-            const characters = Array.from(text);
+            const chunks = window.agiSpeechChunks(text);
             try {
-                for (let i = 0; i < characters.length; i += 400) {
+                for (const chunk of chunks) {
                     if (generation !== voiceGeneration || !voiceEnabled) return;
                     const response = await fetch('/api/speech', {
                         method: 'POST', headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({text: characters.slice(i, i + 400).join('')})
+                        body: JSON.stringify({text: chunk})
                     });
                     if (!response.ok) throw new Error(`Voice service: ${response.status}`);
                     const blob = await response.blob();

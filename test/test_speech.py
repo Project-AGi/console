@@ -29,3 +29,18 @@ def test_speech_rejects_invalid_input_and_reports_unavailable(monkeypatch):
     def unavailable(*args, **kwargs): raise OSError('offline')
     monkeypatch.setattr(server.urllib.request, 'urlopen', unavailable)
     assert client.post('/api/speech', json={'text': 'Hello'}).status_code == 503
+
+
+def test_speech_preserves_bracketed_words(monkeypatch):
+    payloads = []
+    class FakeResponse:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self, limit): return b'RIFFtest'
+    def capture(request, timeout):
+        payloads.append(json.loads(request.data))
+        return FakeResponse()
+    monkeypatch.setattr(server.urllib.request, 'urlopen', capture)
+    result = TestClient(server.app).post('/api/speech', json={'text': '😊: [calm, gentle] Read [chapter 2] today.'})
+    assert result.status_code == 200
+    assert payloads[0]['input'] == 'Read [chapter 2] today.'

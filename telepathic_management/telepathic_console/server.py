@@ -95,7 +95,10 @@ async def synthesize_speech(request: Request) -> Response:
     if not isinstance(text, str) or not text.strip() or len(text) > 2000:
         raise HTTPException(status_code=422, detail="Speech text must be 1–2000 characters")
     text = re.sub(r"^[^\w\u3040-\u30ff\u4e00-\u9fff]*[:;]\s*", "", text.strip())
-    text = re.sub(r"\[[^\]]{1,80}\]|</?(?:slow|fast|soft|whisper|emphasis)>", "", text, flags=re.I).strip()
+    # Only remove known voice directions; bracketed words, citations, and
+    # markdown link labels are part of the reply and must remain audible.
+    text = re.sub(r"\[(?:bright, cheerful|calm, gentle|playful, teasing|gasp, alarmed|soft breathy sigh)\]", "", text, flags=re.I)
+    text = re.sub(r"</?(?:slow|fast|soft|whisper|emphasis)>", "", text, flags=re.I).strip()
     if not text:
         raise HTTPException(status_code=422, detail="No spoken text")
     port = os.getenv("AIVA_TTS_PORT", "18089")
